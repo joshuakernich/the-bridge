@@ -236,7 +236,7 @@
 
 	window.FireSuppressionPuzzles = makePuzzles(
 		[
-			{
+			/*{
 				x:0,y:0,
 				includeDoors:true,
 				actors:[
@@ -269,6 +269,15 @@
 			},
 			{
 				x:4,y:6,
+				includeDoors:true,
+				actors:[
+					{type:'fire',x:10,y:6,intensity:50},
+					{type:'fire',x:7,y:5,intensity:50},
+					{type:'fire',x:3,y:12,intensity:50},
+				]
+			},*/
+			{
+				x:3,y:4,
 				includeDoors:true,
 				actors:[
 					{type:'fire',x:10,y:6,intensity:50},

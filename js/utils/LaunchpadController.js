@@ -231,21 +231,26 @@ window.LaunchpadController = function(){
 
 		for (var output of midiAccess.outputs.values()){
 
-			if(output.name.includes("LP") && output.name.includes("MIDIOUT")){
+			console.log('output',output.name);
+
+			if(output.name.includes("Launchpad") && output.name.includes("MIDI")){
 				launchpads[nOutput%launchpads.length].setOutput(output);
 				nOutput++;
 
-				console.log('output',output.name, output.id);
+				console.log('LOCK output',output.name, output.id);
 			}
 		}
 
         for (var input of midiAccess.inputs.values()){
         	
-			if(input.name.includes("LP") && input.name.includes("MIDIIN")){
+        	console.log('input',input.name);
+
+
+			if(input.name.includes("Launchpad") && input.name.includes("MIDI")){
 				launchpads[nInput%launchpads.length].setInput(input);
 				nInput++;
 
-				console.log('input',input.name, input.id);
+				console.log('LOCK input',input.name, input.id);
 			}
         }
 

@@ -222,35 +222,34 @@ window.LaunchpadController = function(){
 
 		console.log('reviseMidi',e);
 
-		for(var l in launchpads) launchpads[l].reset();
+
+		//for(var l in launchpads) launchpads[l].reset();
 		
 		//TODO check if something has been removed
 
 		let nOutput = 0;
 		let nInput = 0;
-
+		console.log("OUTPUTS");
 		for (var output of midiAccess.outputs.values()){
-
-			console.log('output',output.name);
-
-			if(output.name.includes("Launchpad") && output.name.includes("MIDI")){
+			console.log('output',output.name, output.id)
+			if(output.name.includes("LPX") && output.name.includes("Port 2")){
 				launchpads[nOutput%launchpads.length].setOutput(output);
 				nOutput++;
-
-				console.log('LOCK output',output.name, output.id);
-			}
+				console.log('	use',output.name);
+				
+				}
 		}
+		
 
+
+		console.log("INPUTS");
         for (var input of midiAccess.inputs.values()){
-        	
-        	console.log('input',input.name);
+        					console.log('input',input.name, input.id);
 
-
-			if(input.name.includes("Launchpad") && input.name.includes("MIDI")){
+			if(input.name.includes("LPX") && input.name.includes("Port 2")){
 				launchpads[nInput%launchpads.length].setInput(input);
 				nInput++;
-
-				console.log('LOCK input',input.name, input.id);
+				console.log('	use',input.name)
 			}
         }
 
@@ -297,7 +296,7 @@ window.LaunchpadController = function(){
   }
 
   self.commit = function(n){
-  	launchpads[n].commit();
+  	if(launchpads[n]) launchpads[n].commit();
   }
 
   /*self.set = function(coord,color){

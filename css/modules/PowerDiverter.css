@@ -222,3 +222,17 @@ power-cell.powered:before{
 	height: 20%;
 	opacity: 1;
 }
+/* TWIN UNFLAMER: both crews must hold a door */
+power[twin] power-actor[type="door"][held="mine"]{
+	filter: drop-shadow(0px 0px 6px white);
+}
+
+power[twin] power-actor[type="door"][held="theirs"]{
+	filter: drop-shadow(0px 0px 6px var(--cyan));
+	animation: twin-wait 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes twin-wait{
+	from{ opacity: 1; }
+	to{ opacity: 0.3; }
+}

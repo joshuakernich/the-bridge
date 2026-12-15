@@ -131,7 +131,7 @@ window.OSToast = function(argument) {
 	self.$el.hide();
 }
 
-window.OSBox = function(MENU,nBox,color,header,getNextDamageForType){
+window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 	const audio = new AudioContext();
 	audio.add('blip','./audio/sfx-blip.mp3');
@@ -174,6 +174,13 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType){
 		menu.setOnOff(false);
 
 		let selection = MENU[n];
+
+		// some toys take over both screens and both Launchpads
+		if(selection.takeover && takeover){
+			takeover(selection, getNextDamageForType(selection.type));
+			return;
+		}
+
 		$inner.attr('mode','toy');
 
 		let damage = getNextDamageForType(selection.type);
@@ -219,8 +226,29 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType){
 		self.type = type;
 	}
 
+	// show one screen's view of a toy that spans both sides (see OS.takeover)
+	self.showShared = function(type,color,header,shared,$view,isNominal){
+		if(instanceToy && instanceToy.turnOnOff && !instanceToy.isShared) instanceToy.turnOnOff(false);
+		menu.setOnOff(false);
+		$inner.attr('mode','toy');
+		self.$toy.empty();
+		$view.appendTo(self.$toy);
+		if(isNominal){
+			let $overlay = $('<osoverlay>').appendTo(self.$toy).attr('color',color);
+			new OSType('ALL SYSTEMS NOMINAL').$el.appendTo($overlay);
+		}
+		panel.reskin(color, header);
+		instanceToy = {
+			isShared:true,
+			triggerXY:function(x,y){ if(shared.triggerXY) shared.triggerXY(x,y,nBox) },
+			untriggerXY:function(x,y){ if(shared.untriggerXY) shared.untriggerXY(x,y,nBox) },
+			turnOnOff:function(b){ if(shared.turnOnOff) shared.turnOnOff(b) },
+		};
+		self.type = type;
+	}
+
 	self.reset = function(){
-		if(instanceToy.turnOnOff) instanceToy.turnOnOff(false);
+		if(instanceToy && instanceToy.turnOnOff) instanceToy.turnOnOff(false);
 		$inner.attr('mode','menu');
 		panel.reskin(color, header);
 
@@ -260,11 +288,15 @@ window.OS = function(){
 	[
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
 		{type:'plasma_fire', 		toy:FireSuppression,	name:'UNFLAMER', 	color:'pink'},
+		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN UNFLAMER', color:'pink', takeover:true},
 		{type:'whale_song', 		toy:MelodyMatch,		name:'TRANSMITTER', color:'purple'},
+		{type:'ship_docked_twin', 	toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		], [
 		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green'},
+		{type:'ship_docked_twin', 	toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
 		{type:'plasma_fire', 		toy:FireSuppression,	name:'UNFLAMER', 	color:'pink'},
+		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN UNFLAMER', color:'pink', takeover:true},
 		{type:'data_corruption', 	toy:Rubix,				name:'UNSCRAMBLER', color:'blue'},
 		]
 	]
@@ -430,6 +462,28 @@ window.OS = function(){
 		boxes[n] = box;
 	}
 
+	// run one toy across both screens and both Launchpads
+	function takeover(selection, damage){
+		let params = damage?(damage.params?damage.params:[1]):undefined;
+		let done = false;
+		let finish = function(){
+			if(done) return;
+			done = true;
+			for(var b in boxes) if(boxes[b].type==selection.type) boxes[b].reset();
+		}
+
+		let shared = new selection.toy([0,1], function(){
+			sendEvent('fix_problem',{warning_id:selection.type});
+			finish();
+		}, params?params[0]:undefined);
+
+		for(var b=0; b<boxes.length; b++){
+			boxes[b].showShared(selection.type, selection.color, selection.name, shared, shared.$els[b], !params);
+		}
+
+		if(!params) setTimeout(finish,2000);
+	}
+
 	let OSWarning = function(text){
 		let self = this;
 		self.$el = $('<debugalert>').html(text);
@@ -439,7 +493,7 @@ window.OS = function(){
 	
 
 	for(var i=0; i<MENU.length; i++){
-		let box = new OSBox( MENU[i], i, 'black', i==0?'PORT MATRIX':'STARBOARD MATRIX', getNextDamageForType );
+		let box = new OSBox( MENU[i], i, 'black', i==0?'PORT MATRIX':'STARBOARD MATRIX', getNextDamageForType, takeover );
 		box.$el.appendTo(i==0?$left:$right);
 		boxes[i] = box;
 
@@ -524,9 +578,11 @@ window.OS = function(){
 
 	addToy( 'circuit_damage' );
 	addToy( 'plasma_fire' );
+	addToy( 'plasma_fire_twin' );
 	addToy( 'data_corruption' );
 	addToy( 'whale_song' );
 	addToy( 'ship_docked' );
+	addToy( 'ship_docked_twin' );
 
 	const palette = ['red','yellow','green','blue','purple','cyan','white','black'];
 	//for(let c in palette) addDebug( 'code_'+palette[c], function(){ doCode(palette[c]) }, 2 );

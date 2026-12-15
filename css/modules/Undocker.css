@@ -87,3 +87,38 @@ undocker clamp.open:after{
 	background: var(--blue);
 }
 
+
+/* TWIN UNDOCKER: both crews hold a clamp together to release it */
+undocker[twin] clamp{
+	--p: 0;
+}
+
+undocker[twin] clamp:before{
+	transform: rotate( calc( -45deg - 180deg * var(--p) ) );
+	transition: 0.1s all;
+}
+
+undocker[twin] clamp.open:before{
+	transform: rotate(-225deg);
+	transition: 0.5s all;
+}
+
+undocker[twin] clamp[held="mine"]:before{
+	border-color: white;
+	box-shadow: 0px 0px 10px white;
+}
+
+undocker[twin] clamp[held="theirs"]:before{
+	border-color: var(--cyan);
+	animation: twin-wait 0.5s ease-in-out infinite alternate;
+}
+
+undocker[twin] clamp[held="both"]:before{
+	border-color: var(--yellow);
+	box-shadow: 0px 0px 14px var(--yellow);
+}
+
+@keyframes twin-wait{
+	from{ opacity: 1; }
+	to{ opacity: 0.3; }
+}

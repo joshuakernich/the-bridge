@@ -194,10 +194,7 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 		let selection = MENU[n];
 
-		// a twin game takes a _twin problem first; a single game takes the normal one first
-		let types = selection.takeover ? [selection.twinType, selection.type] : [selection.type, selection.twinType];
-		let damage = undefined;
-		for(var t in types) if(!damage && types[t]) damage = getNextDamageForType(types[t]);
+		let damage = getNextDamageForType(selection.type);
 
 		// some toys take over both screens and both Launchpads
 		if(selection.takeover && takeover){
@@ -344,22 +341,21 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 window.OS = function(){
 
-	// A twin game and its single-player version solve the same problems: the normal type
-	// (plasma_fire / ship_docked) or its twinType (plasma_fire_twin / ship_docked_twin).
-	// Twin games take a _twin problem first, single games the normal one. The menu mode picks which version is offered.
+	// A twin game shares its single-player version's type, so it solves the same problem
+	// (plasma_fire / ship_docked); the menu mode picks which version is offered.
 	const MENU = [
 	[
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
-		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true, twinType:'plasma_fire_twin'},
-		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true, twinType:'plasma_fire_twin'},
+		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
+		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
 		{type:'whale_song', 		toy:MelodyMatch,		name:'TRANSMITTER', color:'purple'},
-		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true, twinType:'ship_docked_twin'},
+		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		], [
-		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green', hasTwin:true, twinType:'ship_docked_twin'},
-		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true, twinType:'ship_docked_twin'},
+		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green', hasTwin:true},
+		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
-		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true, twinType:'plasma_fire_twin'},
-		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true, twinType:'plasma_fire_twin'},
+		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
+		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
 		{type:'data_corruption', 	toy:Rubix,				name:'UNSCRAMBLER', color:'blue'},
 		]
 	]
@@ -665,11 +661,9 @@ window.OS = function(){
 
 	addToy( 'circuit_damage' );
 	addToy( 'plasma_fire' );
-	addToy( 'plasma_fire_twin' );
 	addToy( 'data_corruption' );
 	addToy( 'whale_song' );
 	addToy( 'ship_docked' );
-	addToy( 'ship_docked_twin' );
 
 	setMode('twin');
 

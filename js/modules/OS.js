@@ -194,13 +194,18 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 		let selection = MENU[n];
 
+		// a twin game takes a _twin problem first; a single game takes the normal one first
+		let types = selection.takeover ? [selection.twinType, selection.type] : [selection.type, selection.twinType];
+		let damage = undefined;
+		for(var t in types) if(!damage && types[t]) damage = getNextDamageForType(types[t]);
+
 		// some toys take over both screens and both Launchpads
 		if(selection.takeover && takeover){
-			takeover(selection, getNextDamageForType(selection.type));
+			takeover(selection, damage);
 			return;
 		}
 
-		self.open(selection, getNextDamageForType(selection.type));
+		self.open(selection, damage);
 	}
 
 	// the puzzle (and the problem it is solving) currently open on this side, if any
@@ -212,7 +217,7 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 		$inner.attr('mode','toy');
 
 		self.retoy(
-			selection.type,
+			damage?damage.type:selection.type, // the problem it reports fixed
 			selection.color,
 			selection.name,
 			selection.toy,
@@ -339,21 +344,22 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 window.OS = function(){
 
-	// A twin game shares its single-player version's type, so it solves the same problem
-	// (Home Assistant raises plasma_fire / ship_docked either way); the menu mode picks which version is offered.
+	// A twin game and its single-player version solve the same problems: the normal type
+	// (plasma_fire / ship_docked) or its twinType (plasma_fire_twin / ship_docked_twin).
+	// Twin games take a _twin problem first, single games the normal one. The menu mode picks which version is offered.
 	const MENU = [
 	[
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
-		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
-		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
+		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true, twinType:'plasma_fire_twin'},
+		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true, twinType:'plasma_fire_twin'},
 		{type:'whale_song', 		toy:MelodyMatch,		name:'TRANSMITTER', color:'purple'},
-		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
+		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true, twinType:'ship_docked_twin'},
 		], [
-		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green', hasTwin:true},
-		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
+		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green', hasTwin:true, twinType:'ship_docked_twin'},
+		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true, twinType:'ship_docked_twin'},
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
-		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
-		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
+		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true, twinType:'plasma_fire_twin'},
+		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true, twinType:'plasma_fire_twin'},
 		{type:'data_corruption', 	toy:Rubix,				name:'UNSCRAMBLER', color:'blue'},
 		]
 	]
@@ -536,22 +542,23 @@ window.OS = function(){
 	// run one toy across both screens and both Launchpads
 	function takeover(selection, damage){
 		let params = damage?(damage.params?damage.params:[1]):undefined;
+		let type = damage?damage.type:selection.type; // the problem it reports fixed
 		let done = false;
 		let finish = function(){
 			if(done) return;
 			done = true;
 			if(activeTwin && activeTwin.finish==finish) activeTwin = undefined;
-			for(var b in boxes) if(boxes[b].type==selection.type) boxes[b].reset();
+			for(var b in boxes) if(boxes[b].type==type) boxes[b].reset();
 		}
 		activeTwin = {damage:damage, finish:finish};
 
 		let shared = new selection.toy([0,1], function(){
-			sendEvent('fix_problem',{warning_id:selection.type});
+			sendEvent('fix_problem',{warning_id:type});
 			finish();
 		}, params?params[0]:undefined);
 
 		for(var b=0; b<boxes.length; b++){
-			let was = boxes[b].showShared(selection.type, selection.color, selection.name, shared, shared.$els[b], !params);
+			let was = boxes[b].showShared(type, selection.color, selection.name, shared, shared.$els[b], !params);
 			// an unsolved puzzle was open on this side: it isn't fixed, so put it back in the
 			// queue to be picked from the menu again once the twin game is over
 			if(was) queue.unshift(was.damage);
@@ -658,9 +665,11 @@ window.OS = function(){
 
 	addToy( 'circuit_damage' );
 	addToy( 'plasma_fire' );
+	addToy( 'plasma_fire_twin' );
 	addToy( 'data_corruption' );
 	addToy( 'whale_song' );
 	addToy( 'ship_docked' );
+	addToy( 'ship_docked_twin' );
 
 	setMode('twin');
 

@@ -94,17 +94,22 @@ window.OSMenu = function(n,list){
 		.click(doSelect);
 	}
 
-	// twin mode shows the twin games in place of their single-player counterparts
-	self.setTwinMode = function(isTwin){
+	// 'twin': this side's games, with the twin games in place of their single-player versions
+	// 'solo': every single-player game from both sides (the other side is switched off)
+	// 'off':  nothing
+	self.setMode = function(mode){
 		visible = [];
 		for(var i=0; i<list.length; i++){
-			let show = isTwin ? !list[i].hasTwin : !list[i].takeover;
+			let show =
+				mode=='twin' ? (!list[i].hasTwin && !list[i].soloOnly) :
+				mode=='solo' ? !list[i].takeover :
+				false;
 			$items[i].toggle(show);
 			if(show) visible.push(i);
 		}
 		if(bOn) self.setOnOff(true);
 	}
-	self.setTwinMode(window.osTwinMode !== false);
+	self.setMode('twin');
 
 	function doSelect() {
 		let n = $(this).attr('n');
@@ -302,8 +307,24 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 		self.reset();
 	}
 
-	self.setTwinMode = function(isTwin){
-		menu.setTwinMode(isTwin);
+	self.enabled = true;
+
+	// see OSMenu.setMode. 'off' hides and disables this side; returns any unsolved puzzle it closed
+	self.setMode = function(mode){
+		menu.setMode(mode);
+		let displaced = undefined;
+		if(mode=='off'){
+			if(self.enabled){
+				displaced = self.current;
+				if(instanceToy) self.reset();
+				self.setOnOff(false);
+				self.enabled = false;
+			}
+		} else if(!self.enabled){
+			self.enabled = true;
+			self.setOnOff(true);
+		}
+		return displaced;
 	}
 
 	self.setOnOff = function(b){
@@ -334,6 +355,18 @@ window.OS = function(){
 		{type:'data_corruption', 	toy:Rubix,				name:'UNSCRAMBLER', color:'blue'},
 		]
 	]
+
+	// in solo mode one side offers every single-player game, so add the other side's to each menu
+	for(var i=0; i<MENU.length; i++){
+		let own = MENU[i].map(function(item){ return item.type });
+		let other = MENU[(i+1)%MENU.length];
+		for(var j in other){
+			if(other[j].takeover || own.includes(other[j].type)) continue;
+			let extra = Object.assign({}, other[j], {soloOnly:true});
+			MENU[i].push(extra);
+			own.push(extra.type);
+		}
+	}
 
 	window.setupTone = async function(){
 		await Tone.start()
@@ -496,6 +529,8 @@ window.OS = function(){
 		boxes[n] = box;
 	}
 
+	let activeTwin = undefined; // the twin game running across both sides, if any
+
 	// run one toy across both screens and both Launchpads
 	function takeover(selection, damage){
 		let params = damage?(damage.params?damage.params:[1]):undefined;
@@ -503,8 +538,10 @@ window.OS = function(){
 		let finish = function(){
 			if(done) return;
 			done = true;
+			if(activeTwin && activeTwin.finish==finish) activeTwin = undefined;
 			for(var b in boxes) if(boxes[b].type==selection.type) boxes[b].reset();
 		}
+		activeTwin = {damage:damage, finish:finish};
 
 		let shared = new selection.toy([0,1], function(){
 			sendEvent('fix_problem',{warning_id:selection.type});
@@ -610,8 +647,9 @@ window.OS = function(){
 	addDebug( 'os_shake', doShake );
 	addDebug( 'os_code', doCode );
 	addDebug( 'os_toast', doToast );
-	addDebug( 'os_twin_mode', function(){ setTwinMode(true) } );
-	addDebug( 'os_single_mode', function(){ setTwinMode(false) } );
+	addDebug( 'os_twin_mode', function(){ setMode('twin') } );
+	addDebug( 'os_left_mode', function(){ setMode('left') } );
+	addDebug( 'os_right_mode', function(){ setMode('right') } );
 
 	addDebug( 'start_problem', doStartProblem );
 	addDebug( 'fix_problem', doFixProblem );
@@ -624,7 +662,7 @@ window.OS = function(){
 	addToy( 'ship_docked' );
 	addToy( 'ship_docked_twin' );
 
-	setTwinMode(true);
+	setMode('twin');
 
 	const palette = ['red','yellow','green','blue','purple','cyan','white','black'];
 	//for(let c in palette) addDebug( 'code_'+palette[c], function(){ doCode(palette[c]) }, 2 );
@@ -700,16 +738,31 @@ window.OS = function(){
 		msg({text:'Song friend home burned. Metal friend flee metal hunter.'})
 	}
 
-	// which version of the two-player puzzles the menus offer (twin by default)
-	function setTwinMode(isTwin){
-		window.osTwinMode = isTwin;
-		for(var b in boxes) boxes[b].setTwinMode(isTwin);
-		$debug.find('button').filter(function(){ return /^os_(twin|single)_mode$/.test($(this).text()) })
-			.each(function(){ $(this).toggleClass('active', $(this).text() == (isTwin?'os_twin_mode':'os_single_mode')) });
+	// 'twin' (default): both sides, with the twin games in place of their single-player versions
+	// 'left' / 'right': only that side, offering every single-player game; the other side is hidden and ignored
+	function setMode(mode){
+		window.osMode = mode;
+
+		// a twin game needs both sides: stop it, unsolved, if leaving twin mode
+		if(mode!='twin' && activeTwin){
+			let twin = activeTwin;
+			twin.finish();
+			if(twin.damage) queue.unshift(twin.damage);
+		}
+
+		for(var b=0; b<boxes.length; b++){
+			let boxMode = mode=='twin' ? 'twin' : (b==(mode=='left'?0:1)) ? 'solo' : 'off';
+			let displaced = boxes[b].setMode(boxMode);
+			if(displaced) queue.unshift(displaced.damage); // closed unsolved: keep it queued
+		}
+		renderQueue();
+
+		$debug.find('button').filter(function(){ return /^os_(twin|left|right)_mode$/.test($(this).text()) })
+			.each(function(){ $(this).toggleClass('active', $(this).text() == 'os_'+mode+'_mode') });
 	}
 
 	function doOn(){
-		for(var b in boxes) boxes[b].setOnOff(true);
+		for(var b in boxes) if(boxes[b].enabled) boxes[b].setOnOff(true);
 	}
 
 	function doOff(){
@@ -717,7 +770,7 @@ window.OS = function(){
 	}
 
 	window.launchpad.listen(function(n,x,y,b){
-		if(!boxes[n]) return;
+		if(!boxes[n] || !boxes[n].enabled) return;
 
 		if(b) boxes[n].triggerXY(x,y);
 		if(!b) boxes[n].untriggerXY(x,y);

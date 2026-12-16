@@ -228,11 +228,11 @@ power[twin] power-actor[type="door"][held="mine"]{
 }
 
 power[twin] power-actor[type="door"][held="theirs"]{
-	filter: drop-shadow(0px 0px 6px var(--cyan));
-	animation: twin-wait 0.5s ease-in-out infinite alternate;
+	animation: twin-flash 0.1s steps(1) infinite;
 }
 
-@keyframes twin-wait{
-	from{ opacity: 1; }
-	to{ opacity: 0.3; }
+@keyframes twin-flash{
+	0%{ opacity: 1; }
+	50%{ opacity: 0; }
 }
+

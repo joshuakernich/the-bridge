@@ -108,9 +108,8 @@ undocker[twin] clamp[held="mine"]:before{
 	box-shadow: 0px 0px 10px white;
 }
 
-undocker[twin] clamp[held="theirs"]:before{
-	border-color: var(--cyan);
-	animation: twin-wait 0.5s ease-in-out infinite alternate;
+undocker[twin] clamp[held="theirs"]{
+	animation: twin-flash 0.1s steps(1) infinite;
 }
 
 undocker[twin] clamp[held="both"]:before{
@@ -118,7 +117,8 @@ undocker[twin] clamp[held="both"]:before{
 	box-shadow: 0px 0px 14px var(--yellow);
 }
 
-@keyframes twin-wait{
-	from{ opacity: 1; }
-	to{ opacity: 0.3; }
+@keyframes twin-flash{
+	0%{ opacity: 1; }
+	50%{ opacity: 0; }
 }
+

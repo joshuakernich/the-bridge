@@ -96,8 +96,12 @@ window.TwinUndocker = function( launchpads, callbackComplete, nPuzzle ){
 		setHold(nView,x,y,false);
 	}
 
+	let flashOn = true;
+
 	function tick(){
 		if(isDone) return;
+
+		flashOn = !flashOn; // one tick on, one tick off
 
 		for(var c in clamps){
 			let clamp = clamps[c];
@@ -129,7 +133,7 @@ window.TwinUndocker = function( launchpads, callbackComplete, nPuzzle ){
 	}
 
 	function render(){
-		let blink = Math.floor(Date.now()/250)%2==0;
+		let flash = flashOn; // quick on/off for clamps the other crew is holding
 
 		for(var v in self.views){
 			let view = self.views[v];
@@ -153,7 +157,7 @@ window.TwinUndocker = function( launchpads, callbackComplete, nPuzzle ){
 				if(state=='open') color = 'blue';
 				else if(state=='both') { color = 'yellow'; alpha = 0.3 + 0.7*clamp.progress; }
 				else if(state=='mine') color = 'white';
-				else if(state=='theirs') color = blink?'cyan':'off';
+				else if(state=='theirs') color = flash?'red':'off';
 
 				window.launchpad.setXY(view.launchpad, clamp.x, clamp.y, color, alpha);
 			}

@@ -92,6 +92,7 @@ window.TwinFireSuppression = function( launchpads, callbackComplete, nPuzzle ){
 
 		let isFire = false;
 		let isDoorAt = {};
+		let flash = flashOn; // quick on/off for doors the other crew is holding
 
 		// doors first so they override fires sitting in their doorway
 		for(var a in model.actors) if(model.actors[a].type=='door') isDoorAt[ model.actors[a].x+'-'+model.actors[a].y ] = model.actors[a];
@@ -126,7 +127,7 @@ window.TwinFireSuppression = function( launchpads, callbackComplete, nPuzzle ){
 					let theirs = h.some(function(b,i){ return b && i!=v });
 					if(door.open) color = 'pink';            // open: both holding
 					else if(mine) color = 'white';           // waiting on the other crew
-					else if(theirs) color = 'cyan';          // the other crew is waiting on you
+					else if(theirs) color = flash?'blue':'off'; // the other crew is waiting on you: flash quickly
 					else color = 'blue';                     // shut
 				} else {
 					color = (actor.type=='fire')?'yellow':'blue';
@@ -347,11 +348,19 @@ window.TwinFireSuppression = function( launchpads, callbackComplete, nPuzzle ){
 		}
 	}
 
+	const FLASH = 50; // ms per on/off of a door the other crew is holding
+	let flashOn = true;
 	let interval = undefined;
+	let flashInterval = undefined;
 	self.turnOnOff = function(b){
 		clearInterval(interval);
+		clearInterval(flashInterval);
 		if(b){
 			interval = setInterval(step,100);
+			flashInterval = setInterval(function(){
+				flashOn = !flashOn;
+				redraw();
+			},FLASH);
 			redraw();
 		} else {
 			for(var v in self.views){

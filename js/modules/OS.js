@@ -181,9 +181,16 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 			return;
 		}
 
-		$inner.attr('mode','toy');
+		self.open(selection, getNextDamageForType(selection.type));
+	}
 
-		let damage = getNextDamageForType(selection.type);
+	// the puzzle (and the problem it is solving) currently open on this side, if any
+	self.current = undefined;
+
+	self.open = function(selection, damage){
+
+		menu.setOnOff(false);
+		$inner.attr('mode','toy');
 
 		self.retoy(
 			selection.type,
@@ -195,8 +202,12 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 		panel.reskin(selection.color, selection.name);
 
+		self.current = damage?{selection:selection, damage:damage}:undefined;
+
 		if(!damage){
+			let toyNominal = instanceToy;
 			setTimeout(function(){
+				if(instanceToy != toyNominal) return; // something else has taken this side since
 				audio.play('blip',true);
 				self.reset();
 			},2000);
@@ -227,7 +238,10 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 	}
 
 	// show one screen's view of a toy that spans both sides (see OS.takeover)
+	// returns the puzzle it displaced (still unsolved), so it can go back in the queue
 	self.showShared = function(type,color,header,shared,$view,isNominal){
+		let displaced = self.current;
+		self.current = undefined;
 		if(instanceToy && instanceToy.turnOnOff && !instanceToy.isShared) instanceToy.turnOnOff(false);
 		menu.setOnOff(false);
 		$inner.attr('mode','toy');
@@ -245,6 +259,7 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 			turnOnOff:function(b){ if(shared.turnOnOff) shared.turnOnOff(b) },
 		};
 		self.type = type;
+		return displaced;
 	}
 
 	self.reset = function(){
@@ -257,6 +272,7 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 		instanceToy = undefined;
 
 		self.type = undefined;
+		self.current = undefined;
 	}
 
 	self.triggerXY = function(x,y){
@@ -478,8 +494,12 @@ window.OS = function(){
 		}, params?params[0]:undefined);
 
 		for(var b=0; b<boxes.length; b++){
-			boxes[b].showShared(selection.type, selection.color, selection.name, shared, shared.$els[b], !params);
+			let was = boxes[b].showShared(selection.type, selection.color, selection.name, shared, shared.$els[b], !params);
+			// an unsolved puzzle was open on this side: it isn't fixed, so put it back in the
+			// queue to be picked from the menu again once the twin game is over
+			if(was) queue.unshift(was.damage);
 		}
+		renderQueue();
 
 		if(!params) setTimeout(finish,2000);
 	}

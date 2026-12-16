@@ -339,26 +339,28 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 
 window.OS = function(){
 
+	// A twin game shares its single-player version's type, so it solves the same problem
+	// (Home Assistant raises plasma_fire / ship_docked either way); the menu mode picks which version is offered.
 	const MENU = [
 	[
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
 		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
-		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
+		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
 		{type:'whale_song', 		toy:MelodyMatch,		name:'TRANSMITTER', color:'purple'},
-		{type:'ship_docked_twin', 	toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
+		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		], [
 		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green', hasTwin:true},
-		{type:'ship_docked_twin', 	toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
+		{type:'ship_docked', 		toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
 		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
-		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
+		{type:'plasma_fire', 		toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
 		{type:'data_corruption', 	toy:Rubix,				name:'UNSCRAMBLER', color:'blue'},
 		]
 	]
 
 	// in solo mode one side offers every single-player game, so add the other side's to each menu
 	for(var i=0; i<MENU.length; i++){
-		let own = MENU[i].map(function(item){ return item.type });
+		let own = MENU[i].filter(function(item){ return !item.takeover }).map(function(item){ return item.type });
 		let other = MENU[(i+1)%MENU.length];
 		for(var j in other){
 			if(other[j].takeover || own.includes(other[j].type)) continue;
@@ -656,11 +658,9 @@ window.OS = function(){
 
 	addToy( 'circuit_damage' );
 	addToy( 'plasma_fire' );
-	addToy( 'plasma_fire_twin' );
 	addToy( 'data_corruption' );
 	addToy( 'whale_song' );
 	addToy( 'ship_docked' );
-	addToy( 'ship_docked_twin' );
 
 	setMode('twin');
 

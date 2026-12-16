@@ -21,6 +21,8 @@ window.LaunchpadInstance = function(n,callback){
 	self.input = self.output = undefined;
 
 	let map = [];
+	let tds = [];      // simulator cells, cached so redraws don't search the page
+	let sent = {};     // last colour sent to each pad, so commit only sends what changed
 	let isX = false;
 	let isRotate = true;
 
@@ -32,9 +34,11 @@ window.LaunchpadInstance = function(n,callback){
 	for(var i=0; i<8; i++){
 		let $tr = $('<tr>').appendTo($t);
 		map[i] = [];
+		tds[i] = [];
 		for(var j=0; j<8; j++){
 			map[i][j] = 0;
 			let $td = $('<td>').appendTo($tr).attr('x',j).attr('y',i).click(onLaunchpadSimulation);
+			tds[i][j] = $td[0];
 		}
 	}
 
@@ -48,6 +52,7 @@ window.LaunchpadInstance = function(n,callback){
 
 		self.output = output;
 		self.id = output.id;
+		sent = {}; // a new device: send every pad again
 		isX = output.name.includes("X");
 
 		// enter programmer mode
@@ -89,7 +94,7 @@ window.LaunchpadInstance = function(n,callback){
 			3,id,r/2*a,g/2*a,b/2*a,
 			247]);*/
 
-		self.$el.find('[x="'+x+'"][y="'+y+'"]').css({'background':`rgba(${r},${g},${b},${a})`});
+		tds[y][x].style.background = `rgba(${r},${g},${b},${a})`;
 		self.$el.attr('dirty','true');
 	}
 
@@ -140,22 +145,27 @@ window.LaunchpadInstance = function(n,callback){
 
 	 self.clear();
 	 
+	 // Send only the pads that changed since the last commit, all in one SysEx message.
+	 // (Sending all 64 pads as separate messages every frame made the Launchpads lag.)
 	 self.commit = function(){
+	 	let specs = [];
 	 	for(var x=0; x<8; x++){
   			for(var y=0; y<8; y++){
   				let cell = map[y][x];
-  				commitXYRGBA(x,y,cell[0],cell[1],cell[2],cell[3]);
+  				let id = 81-y*10+x;
+  				let rgb = [
+  					Math.floor(cell[0]/2*cell[3]),
+  					Math.floor(cell[1]/2*cell[3]),
+  					Math.floor(cell[2]/2*cell[3]),
+  				];
+  				let k = rgb.join(',');
+  				if(sent[id] === k) continue;
+  				sent[id] = k;
+  				specs.push(3,id,rgb[0],rgb[1],rgb[2]);
   			}
   		}
+  		if(self.output && specs.length) self.output.send([240,0,32,41,2,isX?12:13,3].concat(specs,[247]));
   		self.$el.attr('dirty','false');
-	 }
-
-	 function commitXYRGBA(x,y,r,g,b,a){
-	 	let id = 81-y*10+x;
-		if(self.output) self.output.send([
-			240,0,32,41,2,isX?12:13,3,
-			3,id,r/2*a,g/2*a,b/2*a,
-			247]);
 	 }
 }
 

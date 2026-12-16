@@ -82,15 +82,29 @@ window.OSMenu = function(n,list){
 	self.$el = $('<osmenu>');
 
 	let bOn = false;
+	let visible = []; // indexes into list of the items shown, top to bottom
 
+	let $items = [];
 	for(var i in list){
-		$('<osmenuitem>')
+		$items[i] = $('<osmenuitem>')
 		.appendTo(self.$el)
 		.text(list[i].name)
 		.attr('bg',list[i].color)
 		.attr('n',i)
 		.click(doSelect);
 	}
+
+	// twin mode shows the twin games in place of their single-player counterparts
+	self.setTwinMode = function(isTwin){
+		visible = [];
+		for(var i=0; i<list.length; i++){
+			let show = isTwin ? !list[i].hasTwin : !list[i].takeover;
+			$items[i].toggle(show);
+			if(show) visible.push(i);
+		}
+		if(bOn) self.setOnOff(true);
+	}
+	self.setTwinMode(window.osTwinMode !== false);
 
 	function doSelect() {
 		let n = $(this).attr('n');
@@ -104,7 +118,7 @@ window.OSMenu = function(n,list){
 		bOn = b;
 		clearInterval(interval);
 
-		if( b ) for( var i in list ) for(var x=0; x<8; x++) launchpad.setXY(n,x,i,list[i].color,x==0?0.5:1);
+		if( b ) for( var row=0; row<visible.length; row++ ) for(var x=0; x<8; x++) launchpad.setXY(n,x,row,list[visible[row]].color,x==0?0.5:1);
 		else launchpad.clear(n);
 
 		launchpad.commit(n);
@@ -112,8 +126,8 @@ window.OSMenu = function(n,list){
 		if(b) interval = setInterval(function(){ self.setOnOff(b) }, 500);
 	}
 
-	self.trigger = function(n) {
-		if(bOn) self.$el.find('osmenuitem').eq(n).click();
+	self.trigger = function(row) {
+		if(bOn && visible[row] != undefined) $items[visible[row]].click();
 	}
 }
 
@@ -288,6 +302,10 @@ window.OSBox = function(MENU,nBox,color,header,getNextDamageForType,takeover){
 		self.reset();
 	}
 
+	self.setTwinMode = function(isTwin){
+		menu.setTwinMode(isTwin);
+	}
+
 	self.setOnOff = function(b){
 		menu.setOnOff(b);
 		
@@ -303,16 +321,16 @@ window.OS = function(){
 	const MENU = [
 	[
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
-		{type:'plasma_fire', 		toy:FireSuppression,	name:'UNFLAMER', 	color:'pink'},
-		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN UNFLAMER', color:'pink', takeover:true},
+		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
+		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
 		{type:'whale_song', 		toy:MelodyMatch,		name:'TRANSMITTER', color:'purple'},
 		{type:'ship_docked_twin', 	toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		], [
-		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green'},
+		{type:'ship_docked', 		toy:Undocker,			name:'UNDOCKER', 	color:'green', hasTwin:true},
 		{type:'ship_docked_twin', 	toy:TwinUndocker,		name:'TWIN UNDOCKER', color:'green', takeover:true},
 		{type:'circuit_damage', 	toy:PowerDiverter,		name:'REPOWER', 	color:'yellow'},
-		{type:'plasma_fire', 		toy:FireSuppression,	name:'UNFLAMER', 	color:'pink'},
-		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN UNFLAMER', color:'pink', takeover:true},
+		{type:'plasma_fire', 		toy:FireSuppression,	name:'AIRLOCKER', color:'pink', hasTwin:true},
+		{type:'plasma_fire_twin', 	toy:TwinFireSuppression,name:'TWIN AIRLOCKER', color:'pink', takeover:true},
 		{type:'data_corruption', 	toy:Rubix,				name:'UNSCRAMBLER', color:'blue'},
 		]
 	]
@@ -592,6 +610,8 @@ window.OS = function(){
 	addDebug( 'os_shake', doShake );
 	addDebug( 'os_code', doCode );
 	addDebug( 'os_toast', doToast );
+	addDebug( 'os_twin_mode', function(){ setTwinMode(true) } );
+	addDebug( 'os_single_mode', function(){ setTwinMode(false) } );
 
 	addDebug( 'start_problem', doStartProblem );
 	addDebug( 'fix_problem', doFixProblem );
@@ -603,6 +623,8 @@ window.OS = function(){
 	addToy( 'whale_song' );
 	addToy( 'ship_docked' );
 	addToy( 'ship_docked_twin' );
+
+	setTwinMode(true);
 
 	const palette = ['red','yellow','green','blue','purple','cyan','white','black'];
 	//for(let c in palette) addDebug( 'code_'+palette[c], function(){ doCode(palette[c]) }, 2 );
@@ -676,6 +698,14 @@ window.OS = function(){
 
 	function doSentence(){
 		msg({text:'Song friend home burned. Metal friend flee metal hunter.'})
+	}
+
+	// which version of the two-player puzzles the menus offer (twin by default)
+	function setTwinMode(isTwin){
+		window.osTwinMode = isTwin;
+		for(var b in boxes) boxes[b].setTwinMode(isTwin);
+		$debug.find('button').filter(function(){ return /^os_(twin|single)_mode$/.test($(this).text()) })
+			.each(function(){ $(this).toggleClass('active', $(this).text() == (isTwin?'os_twin_mode':'os_single_mode')) });
 	}
 
 	function doOn(){

@@ -100,3 +100,7 @@ launchpadsim td{
 	white-space: nowrap;
 	text-align: right;
 }
+/* the current menu mode (os_twin_mode / os_single_mode) */
+debug button.active{
+	outline: 2px solid var(--cyan);
+}

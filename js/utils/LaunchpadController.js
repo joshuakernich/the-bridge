@@ -23,6 +23,8 @@ window.LaunchpadInstance = function(n,callback){
 	let map = [];
 	let tds = [];      // simulator cells, cached so redraws don't search the page
 	let sent = {};     // last colour sent to each pad, so commit only sends what changed
+	let shown = [];    // last colour shown on each simulator cell
+	let ripples = [];  // press ripples running across the unlit pads
 	let isX = false;
 	let isRotate = true;
 
@@ -35,6 +37,7 @@ window.LaunchpadInstance = function(n,callback){
 		let $tr = $('<tr>').appendTo($t);
 		map[i] = [];
 		tds[i] = [];
+		shown[i] = [];
 		for(var j=0; j<8; j++){
 			map[i][j] = 0;
 			let $td = $('<td>').appendTo($tr).attr('x',j).attr('y',i).click(onLaunchpadSimulation);
@@ -94,7 +97,6 @@ window.LaunchpadInstance = function(n,callback){
 			3,id,r/2*a,g/2*a,b/2*a,
 			247]);*/
 
-		tds[y][x].style.background = `rgba(${r},${g},${b},${a})`;
 		self.$el.attr('dirty','true');
 	}
 
@@ -136,6 +138,8 @@ window.LaunchpadInstance = function(n,callback){
 	  	//strange combo that signifies a "touchend" on Launchpad X
 	  	let bUp = d[0]==144 && d[2] == 0;
 
+	  	if(bDown) startRipple(d[1]);
+
 	  	if(bUp || bDown){
 	  		let coord = toCoord(d);
 	  		callback( n,coord.x,coord.y,bDown );
@@ -143,20 +147,86 @@ window.LaunchpadInstance = function(n,callback){
 	  	}
 	  }
 
+	 // ---- press ripples ----
+	 // A press sends a faint ring out across the unlit pads around it, in the pressed pad's colour.
+	 // Lit pads are never touched, so the puzzles' own lights always win.
+	 const RIPPLE_SPEED = 16;     // pads per second
+	 const RIPPLE_WIDTH = 1.1;    // pads
+	 const RIPPLE_LIFE = 500;     // ms
+	 const RIPPLE_STRENGTH = 0.22; // peak brightness, 0-1
+	 const RIPPLE_FRAME = 30;     // ms
+	 let rippleInterval = undefined;
+
+	 function startRipple(id){
+	 	// raw pad coordinates, same as map[y][x]
+	 	let x = id%10 - 1;
+	 	let y = 8 - Math.floor(id/10);
+	 	if(x<0 || x>7 || y<0 || y>7) return; // top row and side buttons
+
+	 	let cell = map[y][x];
+	 	let lit = cell && cell[3]>0 && (cell[0]||cell[1]||cell[2]);
+	 	let rgb = lit ? [cell[0],cell[1],cell[2]] : [255,255,255];
+
+	 	ripples.push({x:x, y:y, rgb:rgb, t0:Date.now()});
+
+	 	if(!rippleInterval) rippleInterval = setInterval(function(){
+	 		self.commit();
+	 		if(!ripples.length){
+	 			clearInterval(rippleInterval);
+	 			rippleInterval = undefined;
+	 			self.commit(); // put the last frame's ripple pads back to dark
+	 		}
+	 	}, RIPPLE_FRAME);
+	 }
+
+	 // the ripple light on one pad right now, as [r,g,b] (0-255)
+	 function rippleAt(x,y,now){
+	 	let out = [0,0,0];
+	 	for(var i in ripples){
+	 		let rp = ripples[i];
+	 		let t = (now - rp.t0)/1000;
+	 		let d = Math.sqrt((x-rp.x)*(x-rp.x) + (y-rp.y)*(y-rp.y));
+	 		if(d==0) continue;
+	 		let ring = 1 - Math.abs(d - t*RIPPLE_SPEED)/RIPPLE_WIDTH;
+	 		if(ring<=0) continue;
+	 		let k = ring * (1 - (now-rp.t0)/RIPPLE_LIFE) * RIPPLE_STRENGTH;
+	 		for(var c=0; c<3; c++) out[c] = Math.min(255, out[c] + rp.rgb[c]*k);
+	 	}
+	 	return out;
+	 }
+
 	 self.clear();
 	 
 	 // Send only the pads that changed since the last commit, all in one SysEx message.
 	 // (Sending all 64 pads as separate messages every frame made the Launchpads lag.)
 	 self.commit = function(){
+	 	let now = Date.now();
+	 	ripples = ripples.filter(function(rp){ return now - rp.t0 < RIPPLE_LIFE });
+
 	 	let specs = [];
 	 	for(var x=0; x<8; x++){
   			for(var y=0; y<8; y++){
   				let cell = map[y][x];
   				let id = 81-y*10+x;
+
+  				// unlit pads show any ripple passing over them
+  				let r = cell[0], g = cell[1], b = cell[2], a = cell[3];
+  				let isEmpty = !a || !(r||g||b);
+  				if(isEmpty && ripples.length){
+  					let rip = rippleAt(x,y,now);
+  					if(rip[0]||rip[1]||rip[2]){ r = rip[0]; g = rip[1]; b = rip[2]; a = 1; }
+  				}
+
+  				let css = `rgba(${r},${g},${b},${a})`;
+  				if(shown[y][x] !== css){
+  					shown[y][x] = css;
+  					tds[y][x].style.background = css;
+  				}
+
   				let rgb = [
-  					Math.floor(cell[0]/2*cell[3]),
-  					Math.floor(cell[1]/2*cell[3]),
-  					Math.floor(cell[2]/2*cell[3]),
+  					Math.floor(r/2*a),
+  					Math.floor(g/2*a),
+  					Math.floor(b/2*a),
   				];
   				let k = rgb.join(',');
   				if(sent[id] === k) continue;

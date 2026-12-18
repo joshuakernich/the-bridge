@@ -153,7 +153,7 @@ window.LaunchpadInstance = function(n,callback){
 	 const RIPPLE_SPEED = 16;     // pads per second
 	 const RIPPLE_WIDTH = 1.1;    // pads
 	 const RIPPLE_LIFE = 500;     // ms
-	 const RIPPLE_STRENGTH = 0.22; // peak brightness, 0-1
+	 const RIPPLE_STRENGTH = 0.4;  // peak brightness, 0-1
 	 const RIPPLE_FRAME = 30;     // ms
 	 let rippleInterval = undefined;
 
